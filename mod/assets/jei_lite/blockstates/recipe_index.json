@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "jei_lite:block/recipe_index"
+    }
+  }
+}
