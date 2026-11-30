@@ -3,7 +3,6 @@ name = "JEI Lite"
 version = "0.1.0"
 description = "Índice de receitas (R/U) e busca multi-token estilo JEI em WASM."
 authors = ["Mark"]
-license = "MIT"
 api = "0.2"
 side = "both"
 capabilities = ["registries"]
