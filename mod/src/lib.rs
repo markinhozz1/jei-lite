@@ -9,8 +9,8 @@
 
 use jei_lite_core::{Ingredient, Recipe, RecipeRegistry, ResourceLocation, SearchEngine, SlotRole};
 use mod_api::{
-    BlockEntityPart, BlockEntityTickReply, BlockPart, BlocksEvent, ClientHost, Command,
-    CommandArgumentValue, Compound, Flow, Hooks, InteractionResult, ItemKey, ItemsEvent,
+    BlockEntityPart, BlockEntityTickReply, BlockPart, BlocksEvent, ClientHost, ClientTickPostEvent,
+    Command, CommandArgumentValue, Compound, Flow, Hooks, InteractionResult, ItemKey, ItemsEvent,
     RegisterCommandsEvent, Registrar, RegistrationContext, RenderShape, RunModCommandEvent,
     ScreenCharTypedPreEvent, ScreenKeyPressedPreEvent, ScreenMouseButtonPressedPreEvent,
     ScreenMouseScrolledPreEvent, ScreenRenderPostEvent, ScreenView, ServerHost, Tag,
@@ -53,6 +53,7 @@ struct JeiClientUi {
     search_focused: bool,
     page: usize,
     popup: Option<RecipePopup>,
+    pending_transfer: Option<(String, bool)>,
     last_gui_size: [f32; 2],
 }
 
@@ -135,8 +136,29 @@ fn build_client_ui(host: &dyn ClientHost) -> JeiClientUi {
         search_focused: false,
         page: 0,
         popup: None,
+        pending_transfer: None,
         last_gui_size: [480.0, 270.0],
     }
+}
+
+fn resolve_preview_key(by_id: &BTreeMap<String, ItemKey>, item_or_tag: &str) -> Option<ItemKey> {
+    if let Some(&k) = by_id.get(item_or_tag) {
+        return Some(k);
+    }
+    let clean = item_or_tag.trim_start_matches('#');
+    let fallback = match clean {
+        "minecraft:planks" => "minecraft:oak_planks",
+        "minecraft:logs" | "minecraft:logs_that_burn" => "minecraft:oak_log",
+        "minecraft:stone_crafting_materials" | "minecraft:stone_tool_materials" => {
+            "minecraft:cobblestone"
+        }
+        "minecraft:coals" => "minecraft:coal",
+        "minecraft:wool" => "minecraft:white_wool",
+        "minecraft:wooden_slabs" => "minecraft:oak_slab",
+        "minecraft:sand" => "minecraft:sand",
+        _ => clean,
+    };
+    by_id.get(fallback).copied()
 }
 
 fn pretty_item_name(path: &str) -> String {
@@ -294,9 +316,21 @@ fn open_recipe_popup(ui: &mut JeiClientUi, item_id: &str, uses: bool) {
 }
 
 fn popup_rect(gui_size: [f32; 2]) -> [f32; 4] {
-    let w = 184.0;
-    let h = 104.0;
+    let w = 196.0;
+    let h = 116.0;
     [(gui_size[0] - w) * 0.5, (gui_size[1] - h) * 0.5, w, h]
+}
+
+fn popup_transfer_btn(pr: [f32; 4]) -> [f32; 4] {
+    [pr[0] + pr[2] - 24.0, pr[1] + pr[3] - 22.0, 18.0, 16.0]
+}
+
+fn popup_prev_btn(pr: [f32; 4]) -> [f32; 4] {
+    [pr[0] + 6.0, pr[1] + pr[3] - 20.0, 14.0, 14.0]
+}
+
+fn popup_next_btn(pr: [f32; 4]) -> [f32; 4] {
+    [pr[0] + 24.0, pr[1] + pr[3] - 20.0, 14.0, 14.0]
 }
 
 #[mod_api::horizon_mod]
@@ -466,22 +500,26 @@ impl Hooks for Mod {
                         .draw
                         .text(&cat, [pr[0] + 6.0, pr[1] + 20.0], 0xFFAAAABB, false);
 
-                    // Desenha entradas (grade 3x3 simples)
-                    let mut in_i = 0usize;
+                    // Desenha os 9 slots 3x3 da bancada de trabalho
+                    for row in 0..3 {
+                        for col in 0..3 {
+                            let gx = pr[0] + 12.0 + (col as f32) * 20.0;
+                            let gy = pr[1] + 34.0 + (row as f32) * 20.0;
+                            event.draw.fill([gx, gy, 18.0, 18.0], 0xFF2B2B36);
+                        }
+                    }
+                    // Preenche as entradas nas posições exatas (col, row)
                     for slot in &recipe.slots {
                         if slot.role != SlotRole::Input {
                             continue;
                         }
-                        if in_i >= 9 {
-                            break;
-                        }
-                        let gx = pr[0] + 12.0 + ((in_i % 3) as f32) * 20.0;
-                        let gy = pr[1] + 36.0 + ((in_i / 3) as f32) * 20.0;
-                        event.draw.fill([gx, gy, 18.0, 18.0], 0xFF2B2B36);
-                        if let Some(&k) = ui.by_id.get(&slot.item_id) {
+                        let col = slot.x.clamp(0, 2) as f32;
+                        let row = slot.y.clamp(0, 2) as f32;
+                        let gx = pr[0] + 12.0 + col * 20.0;
+                        let gy = pr[1] + 34.0 + row * 20.0;
+                        if let Some(k) = resolve_preview_key(&ui.by_id, &slot.item_id) {
                             let _ = event.draw.item(k, [gx + 1.0, gy + 1.0], 16.0);
                         }
-                        in_i += 1;
                     }
 
                     // Seta ->
@@ -494,7 +532,7 @@ impl Hooks for Mod {
                         let ox = pr[0] + 112.0;
                         let oy = pr[1] + 52.0;
                         event.draw.fill([ox, oy, 22.0, 22.0], 0xFF3A3A4A);
-                        if let Some(&k) = ui.by_id.get(&out.item_id) {
+                        if let Some(k) = resolve_preview_key(&ui.by_id, &out.item_id) {
                             let _ = event.draw.item(k, [ox + 3.0, oy + 3.0], 16.0);
                         }
                         if out.count > 1 {
@@ -507,14 +545,37 @@ impl Hooks for Mod {
                         }
                     }
 
-                    // Controles de paginação de receitas
+                    // Botões < e > de paginação de receitas
                     if popup.recipes.len() > 1 {
-                        event.draw.text(
-                            "Clique Esq/Dir no popup: prox/ant",
-                            [pr[0] + 6.0, pr[1] + pr[3] - 12.0],
-                            0xFF8888AA,
-                            false,
+                        let pb = popup_prev_btn(pr);
+                        let nb = popup_next_btn(pr);
+                        event.draw.fill(
+                            pb,
+                            if point_in(pb, mouse) { 0xFF5A5A70 } else { 0xFF343442 },
                         );
+                        event.draw.text("<", [pb[0] + 4.0, pb[1] + 3.0], 0xFFFFFFFF, true);
+                        event.draw.fill(
+                            nb,
+                            if point_in(nb, mouse) { 0xFF5A5A70 } else { 0xFF343442 },
+                        );
+                        event.draw.text(">", [nb[0] + 4.0, nb[1] + 3.0], 0xFFFFFFFF, true);
+                    }
+
+                    // Botão [+] Transferir itens para a Crafting Table / grade
+                    let tb = popup_transfer_btn(pr);
+                    let tb_hover = point_in(tb, mouse);
+                    event
+                        .draw
+                        .fill(tb, if tb_hover { 0xFF3FA34D } else { 0xFF2B7A37 });
+                    event
+                        .draw
+                        .text("+", [tb[0] + 6.0, tb[1] + 4.0], 0xFFFFFFFF, true);
+                    if tb_hover {
+                        let lines = [
+                            Text::literal("Transferir itens para a grade"),
+                            Text::literal("Shift + clique: máximo possível"),
+                        ];
+                        let _ = event.draw.gui_tooltip(&lines, mouse);
                     }
                 }
             } else if let Some(item) = hovered {
@@ -546,11 +607,26 @@ impl Hooks for Mod {
                     ui.popup = None;
                     return Flow::Cancel;
                 }
-                if popup.recipes.len() > 1 {
-                    if event.button == 0 {
-                        popup.index = (popup.index + 1) % popup.recipes.len();
-                    } else if event.button == 1 {
-                        popup.index = (popup.index + popup.recipes.len() - 1) % popup.recipes.len();
+                if !popup.recipes.is_empty() {
+                    let tb = popup_transfer_btn(pr);
+                    if point_in(tb, mouse) {
+                        let idx = popup.index.min(popup.recipes.len() - 1);
+                        let recipe_id = popup.recipes[idx].id.full_id();
+                        let max = (event.modifiers & 1) != 0;
+                        ui.pending_transfer = Some((recipe_id, max));
+                        ui.popup = None;
+                        return Flow::Cancel;
+                    }
+                    if popup.recipes.len() > 1 {
+                        if point_in(popup_prev_btn(pr), mouse) {
+                            popup.index =
+                                (popup.index + popup.recipes.len() - 1) % popup.recipes.len();
+                            return Flow::Cancel;
+                        }
+                        if point_in(popup_next_btn(pr), mouse) {
+                            popup.index = (popup.index + 1) % popup.recipes.len();
+                            return Flow::Cancel;
+                        }
                     }
                 }
                 return Flow::Cancel;
@@ -692,6 +768,18 @@ impl Hooks for Mod {
             }
             Flow::Cancel
         })
+    }
+
+    fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut ClientTickPostEvent) {
+        let pending = {
+            let mut guard = CLIENT_UI
+                .lock()
+                .unwrap_or_else(|poison| poison.into_inner());
+            guard.as_mut().and_then(|ui| ui.pending_transfer.take())
+        };
+        if let Some((recipe_id, max)) = pending {
+            host.transfer_recipe_id(&recipe_id, max);
+        }
     }
 
     fn register_commands(

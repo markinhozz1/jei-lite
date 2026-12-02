@@ -193,17 +193,46 @@ impl RecipeRegistry {
         if let Some(ingredients) = value.get("ingredients").and_then(|v| v.as_array()) {
             for (i, ing) in ingredients.iter().enumerate() {
                 if let Some(item_id) = extract_ingredient_id(ing) {
-                    recipe = recipe.with_slot(RecipeSlot::input(item_id, 1, (i as i32) * 18, 18));
+                    let col = (i % 3) as i32;
+                    let row = (i / 3) as i32;
+                    recipe = recipe.with_slot(RecipeSlot::input(item_id, 1, col, row));
                 }
             }
         } else if let Some(ing) = value.get("ingredient") {
             if let Some(item_id) = extract_ingredient_id(ing) {
-                recipe = recipe.with_slot(RecipeSlot::input(item_id, 1, 18, 18));
+                recipe = recipe.with_slot(RecipeSlot::input(item_id, 1, 1, 1));
             }
         } else if let Some(key_map) = value.get("key").and_then(|v| v.as_object()) {
-            for (i, (_, ing)) in key_map.iter().enumerate() {
-                if let Some(item_id) = extract_ingredient_id(ing) {
-                    recipe = recipe.with_slot(RecipeSlot::input(item_id, 1, (i as i32) * 18, 18));
+            if let Some(pattern) = value.get("pattern").and_then(|v| v.as_array()) {
+                for (row, line_val) in pattern.iter().enumerate().take(3) {
+                    let Some(line) = line_val.as_str() else {
+                        continue;
+                    };
+                    for (col, ch) in line.chars().enumerate().take(3) {
+                        if ch == ' ' {
+                            continue;
+                        }
+                        let mut key_buf = [0u8; 4];
+                        let key_str = ch.encode_utf8(&mut key_buf);
+                        if let Some(ing) = key_map.get(key_str) {
+                            if let Some(item_id) = extract_ingredient_id(ing) {
+                                recipe = recipe.with_slot(RecipeSlot::input(
+                                    item_id,
+                                    1,
+                                    col as i32,
+                                    row as i32,
+                                ));
+                            }
+                        }
+                    }
+                }
+            } else {
+                for (i, (_, ing)) in key_map.iter().enumerate() {
+                    if let Some(item_id) = extract_ingredient_id(ing) {
+                        let col = (i % 3) as i32;
+                        let row = (i / 3) as i32;
+                        recipe = recipe.with_slot(RecipeSlot::input(item_id, 1, col, row));
+                    }
                 }
             }
         }
@@ -216,6 +245,9 @@ impl RecipeRegistry {
 fn extract_ingredient_id(val: &serde_json::Value) -> Option<&str> {
     if let Some(s) = val.as_str() {
         return Some(s);
+    }
+    if let Some(arr) = val.as_array() {
+        return arr.first().and_then(extract_ingredient_id);
     }
     val.get("item")
         .or_else(|| val.get("tag"))

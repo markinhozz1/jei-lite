@@ -66,6 +66,31 @@ fn vanilla_json_recipe_loader_parses_crafting_and_smelting() {
     assert_eq!(r.len(), 1);
     assert_eq!(r[0].category, RecipeCategory::Smelting);
     assert_eq!(reg.uses_of_input("minecraft:raw_iron").len(), 1);
+
+    let shaped = r#"{
+        "type": "minecraft:crafting_shaped",
+        "pattern": [" X ", " X ", " S "],
+        "key": { "X": "minecraft:iron_ingot", "S": "minecraft:stick" },
+        "result": { "id": "minecraft:iron_sword", "count": 1 }
+    }"#;
+    reg.load_vanilla_json("minecraft:iron_sword", shaped)
+        .unwrap();
+    let sword = reg.recipes_for_output("minecraft:iron_sword");
+    assert_eq!(sword.len(), 1);
+    let inputs: Vec<(i32, i32, &str)> = sword[0]
+        .slots
+        .iter()
+        .filter(|s| s.role == jei_lite_core::SlotRole::Input)
+        .map(|s| (s.x, s.y, s.item_id.as_str()))
+        .collect();
+    assert_eq!(
+        inputs,
+        vec![
+            (1, 0, "minecraft:iron_ingot"),
+            (1, 1, "minecraft:iron_ingot"),
+            (1, 2, "minecraft:stick"),
+        ]
+    );
 }
 
 #[test]
