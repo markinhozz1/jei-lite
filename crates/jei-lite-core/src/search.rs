@@ -11,6 +11,31 @@ pub enum SearchToken {
     Exclude(Box<SearchToken>),
 }
 
+fn fold_text(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    for ch in input.to_lowercase().chars() {
+        let mapped = match ch {
+            'á' | 'à' | 'â' | 'ã' | 'ä' | 'å' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' => 'u',
+            'ç' => 'c',
+            'ñ' => 'n',
+            other => other,
+        };
+        out.push(mapped);
+    }
+    out
+}
+
+fn fold_mod_id(input: &str) -> String {
+    fold_text(input)
+        .chars()
+        .filter(|&c| c != '_' && c != '-' && c != ' ')
+        .collect()
+}
+
 impl SearchToken {
     #[must_use]
     pub fn parse_query(query: &str) -> Vec<Self> {
@@ -27,7 +52,7 @@ impl SearchToken {
                 return Self::Exclude(Box::new(Self::parse_one(rest)));
             }
         }
-        let lower = raw.to_ascii_lowercase();
+        let lower = fold_text(raw);
         if let Some(rest) = lower.strip_prefix('@') {
             Self::Mod(rest.to_string())
         } else if let Some(rest) = lower.strip_prefix('#') {
@@ -43,18 +68,27 @@ impl SearchToken {
     pub fn matches(&self, ing: &Ingredient) -> bool {
         match self {
             Self::Name(q) => {
-                ing.display_name.to_ascii_lowercase().contains(q)
-                    || ing.id.path.to_ascii_lowercase().contains(q)
+                if let Some((ns, path)) = q.split_once(':') {
+                    let ns_ok = fold_mod_id(&ing.id.namespace).contains(&fold_mod_id(ns));
+                    let path_ok = path.is_empty()
+                        || fold_text(&ing.id.path).contains(path)
+                        || fold_text(&ing.display_name).contains(path);
+                    ns_ok && path_ok
+                } else {
+                    fold_text(&ing.display_name).contains(q)
+                        || fold_text(&ing.id.path).contains(q)
+                }
             }
-            Self::Mod(m) => ing.id.namespace.to_ascii_lowercase().contains(m),
-            Self::Tag(t) => ing
-                .tags
-                .iter()
-                .any(|tag| tag.to_ascii_lowercase().contains(t)),
-            Self::Tooltip(tip) => ing
-                .tooltips
-                .iter()
-                .any(|line| line.to_ascii_lowercase().contains(tip)),
+            Self::Mod(m) => {
+                let target = fold_mod_id(m);
+                if target.is_empty() {
+                    ing.id.namespace != "minecraft"
+                } else {
+                    fold_mod_id(&ing.id.namespace).contains(&target)
+                }
+            }
+            Self::Tag(t) => ing.tags.iter().any(|tag| fold_text(tag).contains(t)),
+            Self::Tooltip(tip) => ing.tooltips.iter().any(|line| fold_text(line).contains(tip)),
             Self::Exclude(inner) => !inner.matches(ing),
         }
     }

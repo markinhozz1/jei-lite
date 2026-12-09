@@ -2,11 +2,11 @@ id = "jei_lite"
 name = "JEI Lite"
 version = "0.1.0"
 description = "Índice de receitas (R/U) e busca multi-token estilo JEI em WASM."
-authors = ["Mark"]
+authors = ["JEI Lite Contributors"]
 api = "0.2"
 side = "both"
 capabilities = ["registries"]
 
 [wasm]
-sha512 = "f622cc0600f12f9215def2820f6337c10b43767f95446265557ea16f8ee0b7efad1bad0c289d260d274e61df0ab90abaa43c6646472f469c1f7df67cd2d3a92c"
+sha512 = "e004dfa23311306318eb6f19030e9e23ac3549926178f37fcd568b9d5c5a06bb4418b11218198cc7ff6b5b43b8832f8c668097a79d4768c904df980a4c925476"
 toolchain = "1.99.1 58cf8f9c35b355199727627d07ae34a4e2846d67"
