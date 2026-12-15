@@ -1,4 +1,4 @@
-//! Camada WASM do JEI Lite para o Horizon `f1bb66f`.
+//! Camada WASM do JEI Lite para o Horizon `7ec3f5b`.
 //!
 //! - Lado cliente: desenha o painel lateral do JEI no inventário/criativo/baús
 //!   (`screen_render_post`), com grid paginado de todos os itens registrados,

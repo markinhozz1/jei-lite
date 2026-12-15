@@ -7,12 +7,12 @@ Mod de índice de receitas (**R** / **U**) e busca multi-token em **Rust (WASM)*
 >
 > | Componente | Versão suportada |
 > | :--- | :--- |
-> | **Horizon** | **Nightly `2026-11-22` · commit `f1bb66f`** (`f1bb66f353cf67f2aa4665293fc75c8d91186fc7`) |
+> | **Horizon** | **Nightly `2026-12-13` · commit `7ec3f5b`** (`7ec3f5b46c2cd06bff377e8080bffef3e7edff19`) |
 > | **Minecraft** | `26.3` |
 > | **Horizon Mod API** | `0.2` (WASM) |
 > | **Versão do Mod** | `0.1.0` (`jei_lite`) |
 >
-> **Aviso:** Este mod foi compilado e testado especificamente para o **Horizon Nightly `2026-11-22` (`f1bb66f`)**. Ele **não funciona em versões mais recentes do Horizon** devido a mudanças de ABI/SDK entre builds.
+> **Aviso:** Este mod foi compilado e testado especificamente para o **Horizon Nightly `2026-12-13` (`7ec3f5b`)**. Ele **não funciona em outras versões do Horizon** devido a mudanças de ABI/SDK entre builds.
 
 ---
 
@@ -30,7 +30,7 @@ Mod de índice de receitas (**R** / **U**) e busca multi-token em **Rust (WASM)*
 
 ## Instalação rápida (`.hmod`)
 
-1. Certifique-se de estar usando o **Horizon Nightly `2026-11-22` (`f1bb66f`)** (Minecraft `26.3`).
+1. Certifique-se de estar usando o **Horizon Nightly `2026-12-13` (`7ec3f5b`)** (Minecraft `26.3`).
 2. Baixe o arquivo `jei_lite.hmod` na aba **Releases** deste repositório.
 3. Copie `jei_lite.hmod` para a pasta de mods do Horizon:
    - Windows: `%APPDATA%\horizon\horizon-mods\jei_lite.hmod`
@@ -41,7 +41,7 @@ Mod de índice de receitas (**R** / **U**) e busca multi-token em **Rust (WASM)*
 ## Estrutura e Compilação
 
 - `crates/jei-lite-core`: regras puras (`#![forbid(unsafe_code)]`) — motor de busca multi-token, índice invertido de receitas (`R`/`U`), parser de receitas JSON vanilla e layout de grade.
-- `mod/`: camada WASM (`jei_lite`) para o Horizon `f1bb66f`.
+- `mod/`: camada WASM (`jei_lite`) para o Horizon `7ec3f5b`.
 - `crates/hmod-load`: validador offline do `.hmod` e checagem de `BlockPart`.
 
 ### Testes

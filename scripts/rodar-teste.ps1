@@ -9,7 +9,7 @@ $Hmod = Join-Path $Repo "dist\jei_lite.hmod"
 $Mods = Join-Path $ServerDir "horizon-mods"
 
 if (-not (Test-Path $Hmod)) {
-    throw "falta $Hmod. Compile com cargo-horizon-mod no checkout do Horizon f1bb66f."
+    throw "falta $Hmod. Compile com cargo-horizon-mod no checkout do Horizon 7ec3f5b."
 }
 New-Item -ItemType Directory -Force -Path $Mods | Out-Null
 Copy-Item $Hmod (Join-Path $Mods "jei_lite.hmod") -Force
