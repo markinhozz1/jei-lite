@@ -1,7 +1,7 @@
 id = "jei_lite"
 name = "JEI Lite"
-version = "0.1.0"
-description = "Índice de receitas (R/U) e busca multi-token estilo JEI em WASM."
+version = "0.2.0"
+description = "Índice de receitas completo (R/U/A) com abas, bookmarks, combustível, compostagem, busca JEI e integração com outros mods em WASM."
 authors = ["JEI Lite Contributors"]
 api = "0.2"
 side = "both"

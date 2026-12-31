@@ -33,6 +33,19 @@ pub struct GuiExclusionArea {
     pub zones: Vec<Rect>,
 }
 
+impl GuiExclusionArea {
+    pub fn push(&mut self, rect: Rect) {
+        if rect.width > 0 && rect.height > 0 {
+            self.zones.push(rect);
+        }
+    }
+
+    #[must_use]
+    pub fn blocks(&self, rect: &Rect) -> bool {
+        self.zones.iter().any(|z| z.intersects(rect))
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ItemGridOverlayLayout {
     pub bounds: Rect,
@@ -43,12 +56,10 @@ pub struct ItemGridOverlayLayout {
 
 impl ItemGridOverlayLayout {
     #[must_use]
-    pub fn compute(bounds: Rect, slot_size: i32, exclusions: &GuiExclusionArea) -> Self {
+    pub fn compute(bounds: Rect, slot_size: i32, _exclusions: &GuiExclusionArea) -> Self {
         let slot_size = slot_size.max(1);
         let columns = (bounds.width / slot_size).max(0) as usize;
         let rows = (bounds.height / slot_size).max(0) as usize;
-        let visible_slots = Self::count_visible(bounds, slot_size, columns, rows, exclusions);
-        let _ = visible_slots;
         Self {
             bounds,
             slot_size,
@@ -57,38 +68,28 @@ impl ItemGridOverlayLayout {
         }
     }
 
-    fn count_visible(
-        bounds: Rect,
-        slot_size: i32,
-        columns: usize,
-        rows: usize,
-        exclusions: &GuiExclusionArea,
-    ) -> usize {
-        let mut count = 0;
-        for row in 0..rows {
-            for col in 0..columns {
+    /// Retorna todas as posições `(col, row, rect)` livres de áreas de exclusão.
+    #[must_use]
+    pub fn visible_slots(&self, exclusions: &GuiExclusionArea) -> Vec<(usize, usize, Rect)> {
+        let mut out = Vec::with_capacity(self.columns.saturating_mul(self.rows));
+        for row in 0..self.rows {
+            for col in 0..self.columns {
                 let slot_rect = Rect::new(
-                    bounds.x + (col as i32) * slot_size,
-                    bounds.y + (row as i32) * slot_size,
-                    slot_size,
-                    slot_size,
+                    self.bounds.x + (col as i32) * self.slot_size,
+                    self.bounds.y + (row as i32) * self.slot_size,
+                    self.slot_size,
+                    self.slot_size,
                 );
-                if !exclusions.zones.iter().any(|z| z.intersects(&slot_rect)) {
-                    count += 1;
+                if !exclusions.blocks(&slot_rect) {
+                    out.push((col, row, slot_rect));
                 }
             }
         }
-        count
+        out
     }
 
     #[must_use]
     pub fn page_capacity(&self, exclusions: &GuiExclusionArea) -> usize {
-        Self::count_visible(
-            self.bounds,
-            self.slot_size,
-            self.columns,
-            self.rows,
-            exclusions,
-        )
+        self.visible_slots(exclusions).len()
     }
 }

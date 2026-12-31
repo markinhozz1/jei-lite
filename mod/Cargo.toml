@@ -1,12 +1,12 @@
 [package]
 name = "jei-lite"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 publish = false
 description = "JEI Lite, mod WASM do Horizon"
 
 [package.metadata.horizon]
-sdk = "7ec3f5b46c2cd06bff377e8080bffef3e7edff19"
+sdk = "32847fd831fbc510add5a2596e3350a8df2d0790"
 
 [dependencies]
 jei-lite-core = { path = "../crates/jei-lite-core" }
